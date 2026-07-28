@@ -7,6 +7,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   test:
     timeout-minutes: 15
@@ -27,10 +31,30 @@ jobs:
       - name: Run Playwright tests
         run: npx playwright test
 
-      - name: Upload HTML report
+      - name: Upload HTML report (artifact)
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
           path: playwright-report/
           retention-days: 14
+
+      # Only main has the OIDC trust for this role (see infra/), so PRs
+      # and other branches skip publishing and just keep the artifact above.
+      - name: Configure AWS credentials
+        if: always() && github.ref == 'refs/heads/main'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::035920994357:role/saucedemo-playwright-ci-deploy
+          aws-region: us-east-2
+
+      - name: Publish report to S3
+        if: always() && github.ref == 'refs/heads/main'
+        run: |
+          aws s3 sync playwright-report/ "s3://${BUCKET}/" --delete
+          aws s3 sync playwright-report/ "s3://${BUCKET}/runs/${{ github.run_number }}-${{ github.sha }}/"
+          echo "### Playwright report" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Latest: http://${BUCKET}.s3-website.us-east-2.amazonaws.com" >> "$GITHUB_STEP_SUMMARY"
+          echo "- This run: http://${BUCKET}.s3-website.us-east-2.amazonaws.com/runs/${{ github.run_number }}-${{ github.sha }}/" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          BUCKET: saucedemo-playwright-reports-035920994357
