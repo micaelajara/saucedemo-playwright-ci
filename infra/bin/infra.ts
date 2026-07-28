@@ -5,7 +5,7 @@ import { ReportsStack } from '../lib/reports-stack';
 const app = new App();
 
 new ReportsStack(app, 'SaucedemoPlaywrightReportsStack', {
-  githubRepo: 'micaelajara/saucedemo-playwright-ci',
+  githubSubject: 'repo:micaelajara@75496979/saucedemo-playwright-ci@1314359762:ref:refs/heads/main',
   env: {
     account: process.env.CDK_DEFAULT_ACCOUNT,
     region: process.env.CDK_DEFAULT_REGION ?? 'us-east-2',

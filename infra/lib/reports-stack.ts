@@ -4,7 +4,11 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as iam from 'aws-cdk-lib/aws-iam';
 
 interface ReportsStackProps extends StackProps {
-  githubRepo: string; // "owner/repo"
+  // GitHub's OIDC "sub" claim now includes immutable numeric IDs alongside
+  // the names (repo:owner@orgId/repo@repoId:ref:refs/heads/branch), not just
+  // "owner/repo" — pin the full subject here, found via a CloudTrail
+  // AssumeRoleWithWebIdentity AccessDenied event on first deploy.
+  githubSubject: string;
 }
 
 export class ReportsStack extends Stack {
@@ -46,15 +50,13 @@ export class ReportsStack extends Stack {
         {
           StringEquals: {
             'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
-          },
-          StringLike: {
-            'token.actions.githubusercontent.com:sub': `repo:${props.githubRepo}:ref:refs/heads/main`,
+            'token.actions.githubusercontent.com:sub': props.githubSubject,
           },
         },
         'sts:AssumeRoleWithWebIdentity'
       ),
       maxSessionDuration: Duration.hours(1),
-      description: `Assumed by GitHub Actions in ${props.githubRepo} (main branch only) to publish Playwright reports`,
+      description: `Assumed by GitHub Actions (${props.githubSubject}) to publish Playwright reports`,
     });
 
     bucket.grantPut(deployRole);
